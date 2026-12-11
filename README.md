@@ -4,7 +4,13 @@ A fast, async Telegram weather bot built with **aiogram v3**, **SQLAlchemy async
 
 ## Features
 
-- **Weather forecasts** — fetches current conditions from [Open-Meteo](https://open-meteo.com/) (temperature, wind, weather code) with in-memory caching and exponential-backoff retries.
+- **Current weather** — fetches current conditions from [Open-Meteo](https://open-meteo.com/) (temperature, wind, weather code) with in-memory caching and exponential-backoff retries.
+- **Weather charts** — 7-day forecast charts rendered as PNG images and sent directly in chat. Five chart types available:
+  - 🌡 Hourly temperature (line + fill, 168 data points)
+  - 📅 Daily temperature range (grouped min/max bars)
+  - 🌧 Daily precipitation (bar chart)
+  - 💨 Hourly wind speed (line + fill)
+  - 📊 Full overview (2×2 panel combining all of the above)
 - **City selection** — quick-pick keyboard of popular cities plus free-text input with fuzzy matching for unknown names.
 - **User profiles** — store name, city, age, and hobbies per Telegram user via inline FSM flows.
 - **Weather source picker** — `/choose_source` command to select a preferred data provider.
@@ -22,21 +28,27 @@ weather-tg-bot/
 │   │   └── base.py           # SQLAlchemy engine, session factory, User model
 │   ├── handlers/
 │   │   ├── common.py         # /start, /help, weather flow, quick-city buttons
+│   │   ├── charts.py         # /chart command + chart FSM (city → chart type → PNG)
 │   │   ├── profile.py        # profile create/edit FSM
 │   │   └── source_handlers.py# /choose_source flow
 │   ├── keyboards/
 │   │   ├── keyboard.py       # main menu
 │   │   ├── city_kb.py        # popular cities + Cancel
 │   │   ├── choice_kb.py      # city selection
+│   │   ├── chart_kb.py       # chart type picker (5 options)
 │   │   ├── inline_profile.py # profile edit inline buttons
 │   │   └── source_kb.py      # weather source picker
 │   ├── middlewares/
 │   │   ├── session.py        # injects async DB session into handler context
 │   │   └── throttle.py       # per-user rate limiting
 │   ├── services/
+│   │   ├── charts/
+│   │   │   └── builder.py    # Plotly figure builders + kaleido async PNG export
 │   │   └── weather/
+│   │       ├── forecast.py   # 7-day hourly+daily forecast fetcher with TTL cache
 │   │       └── get_data.py   # WeatherService + WeatherReport + message formatter
 │   ├── states/
+│   │   ├── chart_state.py    # ChartState FSM (choosing_city, choosing_chart)
 │   │   ├── choice_state.py   # city/source FSM states
 │   │   └── profile_state.py  # profile FSM states
 │   └── utils/
@@ -84,6 +96,7 @@ weather-tg-bot/
 |---|---|
 | `/start` | Show the main menu |
 | `/help` | List available commands |
+| `/chart` | Open the chart flow (also available via the **📈 Charts** button) |
 | `/choose_source` | Pick a preferred weather data source |
 
 ## Stack
@@ -93,10 +106,28 @@ weather-tg-bot/
 | `aiogram` 3.x | Telegram Bot API framework |
 | `SQLAlchemy` + `aiosqlite` | Async ORM and SQLite driver |
 | `httpx` | Async HTTP client for Open-Meteo requests |
+| `plotly` | Chart figure construction |
+| `kaleido` ≥ 1.5 | Async PNG export of Plotly figures (Chrome-based) |
 | `loguru` | Structured logging |
 | `google-genai` | Google Gemini AI client |
 | `python-dotenv` | `.env` file loading |
 | `ruff` | Linting and formatting |
+
+### Chart rendering notes
+
+Kaleido ≥ 1.5 uses a headless Chrome process to export charts. On first setup run:
+
+```bash
+python3 -c "import asyncio, kaleido; asyncio.run(kaleido.get_chrome())"
+```
+
+or use the CLI shortcut:
+
+```bash
+plotly_get_chrome
+```
+
+Chrome is downloaded once and reused for all subsequent exports. The export itself (`kaleido.calc_fig`) is a native async coroutine and runs safely inside the aiogram event loop without blocking it.
 
 ## License
 
