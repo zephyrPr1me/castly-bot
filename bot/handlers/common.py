@@ -7,11 +7,12 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from bot.keyboards.choice_kb import POPULAR_CITIES, city_keyboard
+from bot.keyboards.choice_kb import POPULAR_CITIES, make_city_keyboard
 from bot.keyboards.keyboard import get_main_menu_keyboard
 from bot.services.weather.get_data import WeatherService, build_weather_message
 from bot.states.choice_state import ChoiceState
 from bot.utils.get_coords import get_city_coords
+from bot.utils.i18n import Language, localized_labels, translate
 from core.logger import logger
 
 """Common message handlers for the bot: start, weather flow and quick buttons."""
@@ -21,27 +22,28 @@ router = Router()
 
 @router.message(CommandStart())
 @logger.catch
-async def cmd_start(message: Message):
+async def cmd_start(message: Message, language: Language):
     """Handle the /start command and show the main menu keyboard."""
     await message.answer(
-        "Hello! I'm a demo bot providing weather information.",
-        reply_markup=get_main_menu_keyboard(),
+        translate(language, "welcome"),
+        reply_markup=get_main_menu_keyboard(language),
     )
 
 
-@router.message(F.text.in_(set(("Get weather", "🌤️ Get weather"))))
+@router.message(F.text.in_(localized_labels("menu_weather")))
 @logger.catch
-async def cmd_get_weather(message: Message, state: FSMContext):
+async def cmd_get_weather(message: Message, state: FSMContext, language: Language):
     """Start the weather selection flow and set FSM to choosing_city."""
     await message.answer(
-        "Choose a city from the list or type the city name in English:", reply_markup=city_keyboard
+        translate(language, "weather_prompt"),
+        reply_markup=make_city_keyboard(language),
     )
     await state.set_state(ChoiceState.choosing_city)
 
 
 @router.message(ChoiceState.choosing_city)
 @logger.catch
-async def process_city(message: Message, state: FSMContext):
+async def process_city(message: Message, state: FSMContext, language: Language):
     """Process user input when choosing a city.
 
     The handler performs name lookup (exact and fuzzy), fetches weather via
@@ -49,16 +51,19 @@ async def process_city(message: Message, state: FSMContext):
     """
     text = (message.text or "").strip()
     if not text:
-        await message.answer("Please enter a city name.")
+        await message.answer(translate(language, "enter_city"))
         return
 
-    if text == "Cancel":
+    if text in localized_labels("cancel"):
         await state.clear()
-        await message.answer("Cancelled.", reply_markup=get_main_menu_keyboard())
+        await message.answer(
+            translate(language, "cancelled"),
+            reply_markup=get_main_menu_keyboard(language),
+        )
         return
 
-    if text == "Other city":
-        await message.answer("Please enter the city name in English (e.g.: London):")
+    if text == translate(language, "other_city"):
+        await message.answer(translate(language, "enter_city_example"))
         return
 
     # try exact lookup
@@ -83,13 +88,19 @@ async def process_city(message: Message, state: FSMContext):
             close = difflib.get_close_matches(text, names, n=3, cutoff=0.6)
             if close:
                 await message.answer(
-                    f"City '{text}' not found. Did you mean: {', '.join(close)}?\nPlease enter the exact name or choose from the list.",
-                    reply_markup=city_keyboard,
+                    translate(
+                        language,
+                        "city_not_found_suggestions",
+                        city=text,
+                        suggestions=", ".join(close),
+                    ),
+                    reply_markup=make_city_keyboard(language),
                 )
                 return
             else:
                 await message.answer(
-                    f"City '{text}' not found. Please try a different name.", reply_markup=city_keyboard
+                    translate(language, "city_not_found", city=text),
+                    reply_markup=make_city_keyboard(language),
                 )
                 return
 
@@ -101,16 +112,18 @@ async def process_city(message: Message, state: FSMContext):
 
     if report:
         header = f"<b>📍 {city_name}</b> — {lat}, {lon}\n\n"
-        weather_message = build_weather_message(report)
+        weather_message = build_weather_message(report, language)
         await message.answer(header + weather_message, parse_mode="HTML")
     else:
-        await message.answer("Failed to retrieve weather data.")
+        await message.answer(translate(language, "weather_failed"))
 
     await state.clear()
 
 
 @logger.catch
-async def _fetch_and_send_weather(message: Message, city_name: str):
+async def _fetch_and_send_weather(
+    message: Message, city_name: str, language: Language
+):
     """Helper that looks up coordinates for `city_name` and sends weather.
 
     This is used by quick-button handlers to avoid duplicating fetch logic.
@@ -133,7 +146,7 @@ async def _fetch_and_send_weather(message: Message, city_name: str):
             used_name = match
 
     if not coords:
-        await message.answer("Coordinates for this city were not found.")
+        await message.answer(translate(language, "coordinates_not_found"))
         return
 
     weather_service = WeatherService()
@@ -143,29 +156,32 @@ async def _fetch_and_send_weather(message: Message, city_name: str):
 
     if report:
         header = f"<b>📍 {used_name}</b> — {lat}, {lon}\n\n"
-        weather_message = build_weather_message(report)
+        weather_message = build_weather_message(report, language)
         await message.answer(header + weather_message, parse_mode="HTML")
     else:
-        await message.answer("Failed to retrieve weather data.")
+        await message.answer(translate(language, "weather_failed"))
 
 
 @router.message(F.text.in_(set(POPULAR_CITIES)))
 @logger.catch
-async def quick_city_click(message: Message):
+async def quick_city_click(message: Message, language: Language):
     """Handle presses of popular city quick-buttons from the main keyboard."""
     text = (message.text or "").strip()
-    await _fetch_and_send_weather(message, text)
+    await _fetch_and_send_weather(message, text, language)
 
 
-@router.message(F.text == "Cancel")
+@router.message(F.text.in_(localized_labels("cancel")))
 @logger.catch
-async def cancel_any(message: Message, state: FSMContext):
+async def cancel_any(message: Message, state: FSMContext, language: Language):
     """Handle 'Cancel' from any state: clear FSM and show main menu."""
     await state.clear()
-    await message.answer("Cancelled.", reply_markup=get_main_menu_keyboard())
+    await message.answer(
+        translate(language, "cancelled"),
+        reply_markup=get_main_menu_keyboard(language),
+    )
 
 
 @router.message(Command("help"))
-async def cmd_help(message: Message):
+async def cmd_help(message: Message, language: Language):
     """Show a short help text listing available commands."""
-    await message.answer("Commands:\n/start - start conversation\n/help - show this message")
+    await message.answer(translate(language, "language_command"))

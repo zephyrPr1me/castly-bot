@@ -16,7 +16,9 @@ from handlers.profile import router as profile_router  # noqa: E402
 from bot.database.base import async_session, proceed_schemas
 from bot.handlers.charts import router as charts_router
 from bot.handlers.common import router as common_router
+from bot.handlers.language import router as language_router
 from bot.handlers.source_handlers import router as source_router
+from bot.middlewares.language import LanguageMiddleware
 from bot.middlewares.session import DbSessionMiddleware
 from bot.middlewares.throttle import ThrottleMiddleware
 from core.logger import logger  # noqa: E402
@@ -48,8 +50,10 @@ async def main():
 
     # Регистрируем Middleware (before routers so they wrap all handlers)
     dp.update.middleware(DbSessionMiddleware(session_pool=async_session))
+    dp.update.middleware(LanguageMiddleware())
     dp.update.middleware(ThrottleMiddleware(rate=1.0))
 
+    dp.include_router(language_router)
     dp.include_router(charts_router)
     dp.include_router(common_router)
     dp.include_router(source_router)

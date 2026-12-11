@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from bot.services.weather.forecast import DailyForecast, HourlyForecast
+from bot.utils.i18n import translate
 
 # Chart type literal used across the bot
 ChartType = Literal[
@@ -68,21 +69,23 @@ def _fmt_date(iso: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _build_temperature_hourly(hourly: HourlyForecast, city: str) -> go.Figure:
+def _build_temperature_hourly(
+    hourly: HourlyForecast, city: str, language: str
+) -> go.Figure:
     labels = [_fmt_hour(t) for t in hourly.times]
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
             x=labels,
             y=hourly.temperature,
-            name="Temperature (°C)",
+            name=translate(language, "series_temperature"),
             line=dict(color=_ORANGE, width=2),
             fill="tozeroy",
             fillcolor="rgba(255,138,101,0.15)",
             hovertemplate="%{x}<br>%{y:.1f}°C<extra></extra>",
         )
     )
-    layout = _base_layout(f"🌡 Hourly Temperature — {city}")
+    layout = _base_layout(translate(language, "plot_title_hourly", city=city))
     layout["yaxis"]["title"] = "°C"
     # Show every 24th label (once per day) to avoid crowding
     tick_step = 24
@@ -95,67 +98,79 @@ def _build_temperature_hourly(hourly: HourlyForecast, city: str) -> go.Figure:
     return fig
 
 
-def _build_temperature_daily(daily: DailyForecast, city: str) -> go.Figure:
+def _build_temperature_daily(
+    daily: DailyForecast, city: str, language: str
+) -> go.Figure:
     labels = [_fmt_date(d) for d in daily.dates]
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             x=labels,
             y=daily.temp_max,
-            name="Max",
+            name=translate(language, "series_max"),
             marker_color=_ORANGE,
-            hovertemplate="%{x}<br>Max: %{y:.1f}°C<extra></extra>",
+            hovertemplate=(
+                f"%{{x}}<br>{translate(language, 'max_label')}: "
+                "%{y:.1f}°C<extra></extra>"
+            ),
         )
     )
     fig.add_trace(
         go.Bar(
             x=labels,
             y=daily.temp_min,
-            name="Min",
+            name=translate(language, "series_min"),
             marker_color=_BLUE,
-            hovertemplate="%{x}<br>Min: %{y:.1f}°C<extra></extra>",
+            hovertemplate=(
+                f"%{{x}}<br>{translate(language, 'min_label')}: "
+                "%{y:.1f}°C<extra></extra>"
+            ),
         )
     )
-    layout = _base_layout(f"🌡 Daily Temperature — {city}")
+    layout = _base_layout(translate(language, "plot_title_daily", city=city))
     layout["yaxis"]["title"] = "°C"
     layout["barmode"] = "group"
     fig.update_layout(**layout)
     return fig
 
 
-def _build_precipitation(daily: DailyForecast, city: str) -> go.Figure:
+def _build_precipitation(
+    daily: DailyForecast, city: str, language: str
+) -> go.Figure:
     labels = [_fmt_date(d) for d in daily.dates]
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             x=labels,
             y=daily.precipitation,
-            name="Precipitation (mm)",
+            name=translate(language, "series_precipitation"),
             marker_color=_BLUE,
             hovertemplate="%{x}<br>%{y:.1f} mm<extra></extra>",
         )
     )
-    layout = _base_layout(f"🌧 Daily Precipitation — {city}")
+    layout = _base_layout(
+        translate(language, "plot_title_precipitation", city=city)
+    )
     layout["yaxis"]["title"] = "mm"
     fig.update_layout(**layout)
     return fig
 
 
-def _build_wind(hourly: HourlyForecast, city: str) -> go.Figure:
+def _build_wind(hourly: HourlyForecast, city: str, language: str) -> go.Figure:
     labels = [_fmt_hour(t) for t in hourly.times]
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
             x=labels,
             y=hourly.windspeed,
-            name="Wind speed (km/h)",
+            name=translate(language, "series_wind"),
             line=dict(color=_GREEN, width=2),
             fill="tozeroy",
             fillcolor="rgba(165,214,167,0.15)",
             hovertemplate="%{x}<br>%{y:.1f} km/h<extra></extra>",
         )
     )
-    layout = _base_layout(f"💨 Hourly Wind Speed — {city}")
+    layout = _base_layout(translate(language, "plot_title_wind", city=city))
     layout["yaxis"]["title"] = "km/h"
     tick_step = 24
     layout["xaxis"].update(
@@ -168,7 +183,7 @@ def _build_wind(hourly: HourlyForecast, city: str) -> go.Figure:
 
 
 def _build_overview(
-    hourly: HourlyForecast, daily: DailyForecast, city: str
+    hourly: HourlyForecast, daily: DailyForecast, city: str, language: str
 ) -> go.Figure:
     """6-panel overview of hourly and daily weather variables."""
     h_labels = [_fmt_hour(t) for t in hourly.times]
@@ -179,12 +194,12 @@ def _build_overview(
         rows=3,
         cols=2,
         subplot_titles=(
-            "Hourly Temperature (°C)",
-            "Daily Temp Range (°C)",
-            "Daily Precipitation (mm)",
-            "Hourly Wind Speed (km/h)",
-            "Daily Max Wind Speed (km/h)",
-            "Hourly Precipitation (mm)",
+            translate(language, "panel_hourly_temperature"),
+            translate(language, "panel_daily_range"),
+            translate(language, "panel_daily_precipitation"),
+            translate(language, "panel_hourly_wind"),
+            translate(language, "panel_daily_max_wind"),
+            translate(language, "panel_hourly_precipitation"),
         ),
         vertical_spacing=0.10,
         horizontal_spacing=0.10,
@@ -195,7 +210,7 @@ def _build_overview(
         go.Scatter(
             x=h_labels,
             y=hourly.temperature,
-            name="Temp",
+            name=translate(language, "series_temperature"),
             line=dict(color=_ORANGE, width=1.5),
             showlegend=False,
             hovertemplate="%{x}<br>%{y:.1f}°C<extra></extra>",
@@ -208,10 +223,13 @@ def _build_overview(
         go.Bar(
             x=d_labels,
             y=daily.temp_max,
-            name="Max",
+            name=translate(language, "series_max"),
             marker_color=_ORANGE,
             showlegend=False,
-            hovertemplate="%{x}<br>Max %{y:.1f}°C<extra></extra>",
+            hovertemplate=(
+                f"%{{x}}<br>{translate(language, 'max_label')} "
+                "%{y:.1f}°C<extra></extra>"
+            ),
         ),
         row=1, col=2,
     )
@@ -219,10 +237,13 @@ def _build_overview(
         go.Bar(
             x=d_labels,
             y=daily.temp_min,
-            name="Min",
+            name=translate(language, "series_min"),
             marker_color=_BLUE,
             showlegend=False,
-            hovertemplate="%{x}<br>Min %{y:.1f}°C<extra></extra>",
+            hovertemplate=(
+                f"%{{x}}<br>{translate(language, 'min_label')} "
+                "%{y:.1f}°C<extra></extra>"
+            ),
         ),
         row=1, col=2,
     )
@@ -232,7 +253,7 @@ def _build_overview(
         go.Bar(
             x=d_labels,
             y=daily.precipitation,
-            name="Precip",
+            name=translate(language, "series_precipitation"),
             marker_color=_BLUE,
             showlegend=False,
             hovertemplate="%{x}<br>%{y:.1f} mm<extra></extra>",
@@ -245,7 +266,7 @@ def _build_overview(
         go.Scatter(
             x=h_labels,
             y=hourly.windspeed,
-            name="Wind",
+            name=translate(language, "series_wind"),
             line=dict(color=_GREEN, width=1.5),
             showlegend=False,
             hovertemplate="%{x}<br>%{y:.1f} km/h<extra></extra>",
@@ -258,10 +279,13 @@ def _build_overview(
         go.Bar(
             x=d_labels,
             y=daily.windspeed_max,
-            name="Max wind",
+            name=translate(language, "series_max_wind"),
             marker_color=_GREEN,
             showlegend=False,
-            hovertemplate="%{x}<br>Max wind: %{y:.1f} km/h<extra></extra>",
+            hovertemplate=(
+                f"%{{x}}<br>{translate(language, 'series_max_wind')}: "
+                "%{y:.1f} km/h<extra></extra>"
+            ),
         ),
         row=3, col=1,
     )
@@ -271,7 +295,7 @@ def _build_overview(
         go.Bar(
             x=h_labels,
             y=hourly.precipitation,
-            name="Hourly precipitation",
+            name=translate(language, "series_hourly_precipitation"),
             marker_color=_BLUE,
             opacity=0.75,
             showlegend=False,
@@ -292,7 +316,7 @@ def _build_overview(
 
     fig.update_layout(
         title=dict(
-            text=f"📊 7-Day Weather Overview — {city}",
+            text=translate(language, "plot_title_overview", city=city),
             font=dict(color=_TEXT, size=15),
         ),
         paper_bgcolor=_BG,
@@ -345,6 +369,7 @@ async def render_chart(
     city: str,
     hourly: HourlyForecast,
     daily: DailyForecast,
+    language: str = "en",
 ) -> bytes:
     """Build a Plotly figure for *chart_type* and export it as PNG bytes.
 
@@ -352,19 +377,19 @@ async def render_chart(
     await directly inside the aiogram event loop without blocking it.
     """
     if chart_type == "temperature_hourly":
-        fig = _build_temperature_hourly(hourly, city)
+        fig = _build_temperature_hourly(hourly, city, language)
         opts = _EXPORT_OPTS
     elif chart_type == "temperature_daily":
-        fig = _build_temperature_daily(daily, city)
+        fig = _build_temperature_daily(daily, city, language)
         opts = _EXPORT_OPTS
     elif chart_type == "precipitation":
-        fig = _build_precipitation(daily, city)
+        fig = _build_precipitation(daily, city, language)
         opts = _EXPORT_OPTS
     elif chart_type == "wind":
-        fig = _build_wind(hourly, city)
+        fig = _build_wind(hourly, city, language)
         opts = _EXPORT_OPTS
     else:  # overview
-        fig = _build_overview(hourly, daily, city)
+        fig = _build_overview(hourly, daily, city, language)
         opts = _EXPORT_OPTS_WIDE
 
     return await kaleido.calc_fig(fig.to_dict(), opts=opts)

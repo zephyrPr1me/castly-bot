@@ -10,7 +10,8 @@ A fast, async Telegram weather bot built with **aiogram v3**, **SQLAlchemy async
   - 📅 Daily temperature range (grouped min/max bars)
   - 🌧 Daily precipitation (bar chart)
   - 💨 Hourly wind speed (line + fill)
-  - 📊 Full overview (2×2 panel combining all of the above)
+  - 📊 Full overview (six panels with hourly/daily temperature, precipitation, and wind)
+- **Languages** — choose English (default), Russian, or Uzbek from the main menu or `/language`; the preference is saved per Telegram user.
 - **City selection** — quick-pick keyboard of popular cities plus free-text input with fuzzy matching for unknown names.
 - **User profiles** — store name, city, age, and hobbies per Telegram user via inline FSM flows.
 - **Weather source picker** — `/choose_source` command to select a preferred data provider.
@@ -29,6 +30,7 @@ weather-tg-bot/
 │   ├── handlers/
 │   │   ├── common.py         # /start, /help, weather flow, quick-city buttons
 │   │   ├── charts.py         # /chart command + chart FSM (city → chart type → PNG)
+│   │   ├── language.py       # language picker and preference updates
 │   │   ├── profile.py        # profile create/edit FSM
 │   │   └── source_handlers.py# /choose_source flow
 │   ├── keyboards/
@@ -39,9 +41,11 @@ weather-tg-bot/
 │   │   ├── inline_profile.py # profile edit inline buttons
 │   │   └── source_kb.py      # weather source picker
 │   ├── middlewares/
+│   │   ├── language.py       # loads the user's saved language per update
 │   │   ├── session.py        # injects async DB session into handler context
 │   │   └── throttle.py       # per-user rate limiting
 │   ├── services/
+│   │   ├── language.py       # persistent per-user language preferences
 │   │   ├── charts/
 │   │   │   └── builder.py    # Plotly figure builders + kaleido async PNG export
 │   │   └── weather/
@@ -53,7 +57,8 @@ weather-tg-bot/
 │   │   └── profile_state.py  # profile FSM states
 │   └── utils/
 │       ├── coords.json       # city → lat/lon mapping
-│       └── get_coords.py     # coordinate lookup helper
+│       ├── get_coords.py     # coordinate lookup helper
+│       └── i18n.py           # English, Russian, and Uzbek messages
 ├── core/
 │   └── logger.py             # loguru setup + stdlib intercept handler
 ├── logs/
@@ -97,6 +102,7 @@ weather-tg-bot/
 | `/start` | Show the main menu |
 | `/help` | List available commands |
 | `/chart` | Open the chart flow (also available via the **📈 Charts** button) |
+| `/language` | Choose English, Russian, or Uzbek |
 | `/choose_source` | Pick a preferred weather data source |
 
 ## Stack

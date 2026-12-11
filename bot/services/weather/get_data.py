@@ -7,6 +7,7 @@ from datetime import datetime
 import httpx
 from pydantic import BaseModel
 
+from bot.utils.i18n import translate
 from core.logger import logger
 
 
@@ -23,19 +24,23 @@ class WeatherReport(BaseModel):
     @property
     def condition(self) -> str:
         """Return a short human-friendly description for the WMO weather code."""
-        descriptions = {
-            0: "Clear ☀️",
-            1: "Mainly clear 🌤",
-            2: "Partly cloudy ⛅️",
-            3: "Overcast ☁️",
-            45: "Fog 🌫",
-            48: "Depositing rime fog ❄️",
-            51: "Light drizzle 🌧",
-            61: "Light rain 🌦",
-            71: "Light snowfall 🌨",
-            95: "Thunderstorm ⛈",
+        return self.condition_in("en")
+
+    def condition_in(self, language: str) -> str:
+        condition_keys = {
+            0: "condition_clear",
+            1: "condition_mainly_clear",
+            2: "condition_partly_cloudy",
+            3: "condition_overcast",
+            45: "condition_fog",
+            48: "condition_rime_fog",
+            51: "condition_drizzle",
+            61: "condition_rain",
+            71: "condition_snow",
+            95: "condition_thunderstorm",
         }
-        return descriptions.get(self.weathercode, f"Code {self.weathercode}")
+        key = condition_keys.get(self.weathercode, "condition_unknown")
+        return translate(language, key, code=str(self.weathercode))
 
 
 class WeatherService:
@@ -112,7 +117,12 @@ class WeatherService:
         last_exc: Exception | None = None
         for attempt in range(1, self._max_retries + 1):
             try:
-                logger.info("Requesting weather for coordinates: {}, {} (attempt {})", lat, lon, attempt)
+                logger.info(
+                    "Requesting weather for coordinates: {}, {} (attempt {})",
+                    lat,
+                    lon,
+                    attempt,
+                )
                 response = await self._client.get(self.BASE_URL, params=params)
                 response.raise_for_status()
                 data = response.json().get("current_weather")
@@ -129,7 +139,12 @@ class WeatherService:
             except httpx.HTTPStatusError as e:
                 last_exc = e
                 status = e.response.status_code if e.response is not None else "?"
-                logger.warning("API returned HTTP status %s for coords %s,%s", status, lat, lon)
+                logger.warning(
+                    "API returned HTTP status %s for coords %s,%s",
+                    status,
+                    lat,
+                    lon,
+                )
                 # For 4xx errors, do not retry
                 if 400 <= getattr(e.response, "status_code", 500) < 500:
                     break
@@ -138,7 +153,11 @@ class WeatherService:
                 logger.warning("Request error for %s,%s: %s", lat, lon, e)
             except Exception as e:
                 last_exc = e
-                logger.exception("Unexpected error while fetching weather for %s,%s", lat, lon)
+                logger.exception(
+                    "Unexpected error while fetching weather for %s,%s",
+                    lat,
+                    lon,
+                )
 
             # exponential backoff with jitter
             if attempt < self._max_retries:
@@ -147,23 +166,29 @@ class WeatherService:
                 wait = backoff + (jitter * (0.5 - asyncio.get_event_loop().time() % 1))
                 await asyncio.sleep(max(0.1, wait))
 
-        logger.error("Failed to fetch weather after %s attempts: %s", self._max_retries, last_exc)
+        logger.error(
+            "Failed to fetch weather after %s attempts: %s",
+            self._max_retries,
+            last_exc,
+        )
         # cache negative result briefly to avoid tight loops
         self._set_cache(lat, lon, None)
         return None
 
 
-def build_weather_message(report: WeatherReport) -> str:
+def build_weather_message(report: WeatherReport, language: str = "en") -> str:
     """Format a `WeatherReport` into an HTML-safe message string.
 
     The returned string is intended to be sent with `parse_mode='HTML'.`
     """
     return (
-        f"<b>📊 Weather Report</b>\n"
+        f"<b>{translate(language, 'weather_report')}</b>\n"
         f"━━━━━━━━━━━━━━━\n"
-        f"🌡 Temperature: <b>{report.temperature}°C</b>\n"
-        f"☁️ Condition: {report.condition}\n"
-        f"💨 Wind: {report.windspeed} km/h ({report.winddirection}°)\n"
-        f"🕒 Time (UTC): {report.format_time()}\n"
+        f"🌡 {translate(language, 'temperature')}: <b>{report.temperature}°C</b>\n"
+        f"☁️ {translate(language, 'condition')}: "
+        f"<b>{report.condition_in(language)}</b>\n"
+        f"💨 {translate(language, 'wind')}: "
+        f"{report.windspeed} km/h ({report.winddirection}°)\n"
+        f"🕒 {translate(language, 'time_utc')}: {report.format_time()}\n"
         f"━━━━━━━━━━━━━━━"
     )

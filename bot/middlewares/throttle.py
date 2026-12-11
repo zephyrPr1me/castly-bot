@@ -5,6 +5,7 @@ from typing import Any
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject, Update
 
+from bot.utils.i18n import translate
 from core.logger import logger
 
 
@@ -82,7 +83,8 @@ class ThrottleMiddleware(BaseMiddleware):
                 logger.info("Throttled user {user} — {dt:.3f}s since last", user=user_id, dt=(now - last))
                 if reply_coro is not None:
                     try:
-                        await reply_coro("Please avoid spamming — try again in a few seconds.")
+                        language = data.get("language", "en")
+                        await reply_coro(translate(language, "throttled"))
                     except Exception:
                         logger.exception("Failed to send throttle notice")
                 return

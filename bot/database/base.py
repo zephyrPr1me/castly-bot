@@ -24,6 +24,13 @@ class User(Base):
     hobbies: Mapped[str | None] = mapped_column(nullable=True)
 
 
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+
+    tg_id: Mapped[int] = mapped_column(primary_key=True)
+    language: Mapped[str] = mapped_column(default="en", server_default="en")
+
+
 
 async def proceed_schemas():
     """Create database tables defined on the SQLAlchemy `Base` metadata.

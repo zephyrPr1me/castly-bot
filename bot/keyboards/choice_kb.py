@@ -1,5 +1,8 @@
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 
+from bot.utils.i18n import translate
+
+
 POPULAR_CITIES = [
     "Tashkent",
     "Moscow",
@@ -11,7 +14,7 @@ POPULAR_CITIES = [
 ]
 
 
-def make_city_keyboard() -> ReplyKeyboardMarkup:
+def make_city_keyboard(language: str = "en") -> ReplyKeyboardMarkup:
     """Return a reply keyboard populated with popular city choices.
 
     The keyboard contains one button per popular city and additional
@@ -19,7 +22,10 @@ def make_city_keyboard() -> ReplyKeyboardMarkup:
     """
     kb = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text=c)] for c in POPULAR_CITIES]
-        + [[KeyboardButton(text="Other city")], [KeyboardButton(text="Cancel"),]],
+        + [
+            [KeyboardButton(text=translate(language, "other_city"))],
+            [KeyboardButton(text=translate(language, "cancel"))],
+        ],
         resize_keyboard=True,
     )
     return kb
